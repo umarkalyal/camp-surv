@@ -1,0 +1,31 @@
+# Python / Django
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.sqlite3
+db.sqlite3
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Django runtime
+media/
+staticfiles/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# ML models (large binaries)
+models/*.pt
+models/*.onnx
+models/*.pth
+models/*.engine
+!models/.gitkeep

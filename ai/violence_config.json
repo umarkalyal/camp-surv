@@ -1,0 +1,12 @@
+{
+  "weights": "violence_yolov8_cls.pt",
+  "img_size": 224,
+  "frames": 16,
+  "threshold": 0.32,
+  "classes": [
+    "NonViolence",
+    "Violence"
+  ],
+  "test_accuracy": 0.9765100671140939,
+  "test_auc": 0.9974775910995
+}
