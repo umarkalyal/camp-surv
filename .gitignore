@@ -1,0 +1,9 @@
+# AI model artifacts / training outputs (large binaries)
+ai/campus_sentinel_violence_runs.zip
+ai/yolov8m-cls.pt
+ai/violence_yolov8_cls.pt
+ai/runs/
+
+# Python
+__pycache__/
+*.pyc
