@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
@@ -221,7 +221,7 @@ class _CameraMonitorCard extends StatelessWidget {
               Expanded(child: Text(camera.code, style: const TextStyle(fontWeight: FontWeight.w800))),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: _statusColor.withOpacity(0.12), borderRadius: BorderRadius.circular(999)),
+                decoration: BoxDecoration(color: _statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
                 child: Text(camera.status, style: TextStyle(color: _statusColor, fontWeight: FontWeight.w700, fontSize: 12)),
               ),
             ]),
