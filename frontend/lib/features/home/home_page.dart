@@ -101,6 +101,12 @@ class HomePage extends ConsumerWidget {
                         onTap: () => context.push('/detect'),
                       ),
                       _DashboardCard(
+                        icon: Icons.shield_outlined,
+                        title: 'Violence Predictor',
+                        subtitle: 'Upload media and classify violence with the trained model',
+                        onTap: () => context.push('/detect/violence'),
+                      ),
+                      _DashboardCard(
                         icon: Icons.notifications_active_outlined,
                         title: 'Alerts',
                         subtitle: 'Review security alerts and notifications',

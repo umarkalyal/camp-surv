@@ -8,7 +8,7 @@ from rest_framework.routers import SimpleRouter
 
 from apps.cameras.views import CameraViewSet
 from apps.core.views import health
-from apps.detection.views import FightDetectionView, PersonDetectionView
+from apps.detection.views import FightDetectionView, PersonDetectionView, ViolenceClassificationView
 from apps.incidents.views import IncidentViewSet
 from apps.audit.views import AuditLogViewSet
 from apps.rules.views import DetectionSettingViewSet, ZoneViewSet
@@ -29,4 +29,5 @@ urlpatterns = [
     path("api/", include(router.urls)),
     path("api/detection/fight/", FightDetectionView.as_view(), name="fight-detection"),
     path("api/detection/person/", PersonDetectionView.as_view(), name="person-detection"),
+    path("api/detection/violence/", ViolenceClassificationView.as_view(), name="violence-classification"),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
