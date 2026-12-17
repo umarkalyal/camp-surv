@@ -96,8 +96,8 @@ class HomePage extends ConsumerWidget {
                       ),
                       _DashboardCard(
                         icon: Icons.sports_kabaddi_outlined,
-                        title: 'Fight Detection Test',
-                        subtitle: 'Upload video/image and test fight model',
+                        title: 'Fight / Violence Detection',
+                        subtitle: 'Classify uploaded media with the trained violence model',
                         onTap: () => context.push('/detect'),
                       ),
                       _DashboardCard(

@@ -10,7 +10,6 @@ import '../features/cameras/camera_form_page.dart';
 import '../features/cameras/cameras_list_page.dart';
 import '../features/admin/admin_config_page.dart';
 import '../features/alerts/alerts_page.dart';
-import '../features/detection/fight_detection_page.dart';
 import '../features/detection/person_detection_page.dart';
 import '../features/detection/violence_predictor_page.dart';
 import '../features/home/home_page.dart';
@@ -61,7 +60,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/incidents/:id', builder: (context, state) => IncidentDetailPage(incidentId: int.parse(state.pathParameters['id']!))),
       GoRoute(path: '/admin', builder: (context, state) => const AdminConfigPage()),
       GoRoute(path: '/alerts', builder: (context, state) => const AlertsPage()),
-      GoRoute(path: '/detect', builder: (context, state) => const FightDetectionPage()),
+      GoRoute(path: '/detect', builder: (context, state) => const ViolencePredictorPage()),
       GoRoute(path: '/detect/person', builder: (context, state) => const PersonDetectionPage()),
       GoRoute(path: '/detect/violence', builder: (context, state) => const ViolencePredictorPage()),
     ],
