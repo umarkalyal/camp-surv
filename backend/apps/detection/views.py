@@ -18,6 +18,11 @@ from apps.detection.services.person_detector import (
     detect_people_in_video,
     load_person_model,
 )
+from apps.detection.services.violence_classifier import (
+    classify_image,
+    classify_video,
+    load_violence_model,
+)
 
 _MODEL = None
 _MODEL_PATH = None
@@ -346,6 +351,93 @@ class PersonDetectionView(APIView):
         except Exception as exc:
             return Response(
                 {"error": {"code": "detection_failed", "message": f"Detection failed: {exc}", "details": None}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+
+
+class ViolenceClassificationView(APIView):
+    """Upload an image/video and classify violence using the trained YOLOv8 classification model."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    parser_classes = [MultiPartParser, FormParser]
+    throttle_scope = "detection"
+
+    def post(self, request):
+        upload = request.FILES.get("file")
+        if not upload:
+            return Response(
+                {"error": {"code": "missing_file", "message": "Upload a file using the 'file' field.", "details": None}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        suffix = Path(upload.name or "upload").suffix.lower()
+        media_type = (request.data.get("media_type") or "").lower().strip()
+        if not media_type:
+            if suffix in {".mp4", ".avi", ".mov", ".mkv", ".webm"}:
+                media_type = "video"
+            else:
+                media_type = "image"
+
+        model_path = getattr(settings, "VIOLENCE_MODEL_PATH", str(Path(settings.BASE_DIR).parent / "ai" / "violence_yolov8_cls.pt"))
+        threshold = float(getattr(settings, "VIOLENCE_THRESHOLD", 0.32))
+        img_size = int(getattr(settings, "VIOLENCE_IMG_SIZE", 224))
+        video_frames = int(getattr(settings, "VIOLENCE_VIDEO_FRAMES", 16))
+
+        try:
+            model, resolved_model_path = load_violence_model(str(model_path))
+        except FileNotFoundError as exc:
+            return Response(
+                {"error": {"code": "model_not_found", "message": str(exc), "details": {"expected_path": str(model_path)}}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except RuntimeError as exc:
+            return Response(
+                {"error": {"code": "ml_dependency_missing", "message": str(exc), "details": None}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        tmp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix or ".bin") as tmp:
+                for chunk in upload.chunks():
+                    tmp.write(chunk)
+                tmp_path = tmp.name
+
+            if media_type == "video":
+                result = classify_video(model, tmp_path, threshold=threshold, size=img_size, frames=video_frames)
+            else:
+                result = classify_image(model, tmp_path, threshold=threshold, size=img_size)
+
+            return Response(
+                {
+                    "ok": True,
+                    "media_type": media_type,
+                    "filename": upload.name,
+                    "model_path": resolved_model_path,
+                    **result,
+                },
+                status=status.HTTP_200_OK,
+            )
+        except ValueError as exc:
+            return Response(
+                {"error": {"code": "invalid_media", "message": str(exc), "details": None}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except RuntimeError as exc:
+            return Response(
+                {"error": {"code": "ml_dependency_missing", "message": str(exc), "details": None}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        except Exception as exc:
+            return Response(
+                {"error": {"code": "classification_failed", "message": f"Classification failed: {exc}", "details": None}},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
         finally:

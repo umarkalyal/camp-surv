@@ -146,3 +146,12 @@ FIGHT_MODEL_PATH = os.getenv("FIGHT_MODEL_PATH", str(BASE_DIR / "models" / "figh
 # Pretrained YOLOv8 person-detection model (COCO class 0 = person). No training needed.
 PERSON_MODEL_PATH = os.getenv("PERSON_MODEL_PATH", str(BASE_DIR / "models" / "yolov8n.pt"))
 PERSON_CONFIDENCE = float(os.getenv("PERSON_CONFIDENCE", "0.40"))
+
+# Violence classification model (YOLOv8 classification)
+VIOLENCE_MODEL_PATH = os.getenv(
+    "VIOLENCE_MODEL_PATH",
+    str(BASE_DIR.parent / "ai" / "violence_yolov8_cls.pt"),
+)
+VIOLENCE_THRESHOLD = float(os.getenv("VIOLENCE_THRESHOLD", "0.32"))
+VIOLENCE_IMG_SIZE = int(os.getenv("VIOLENCE_IMG_SIZE", "224"))
+VIOLENCE_VIDEO_FRAMES = int(os.getenv("VIOLENCE_VIDEO_FRAMES", "16"))

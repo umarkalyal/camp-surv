@@ -12,6 +12,7 @@ import '../features/admin/admin_config_page.dart';
 import '../features/alerts/alerts_page.dart';
 import '../features/detection/fight_detection_page.dart';
 import '../features/detection/person_detection_page.dart';
+import '../features/detection/violence_predictor_page.dart';
 import '../features/home/home_page.dart';
 import '../features/home/landing_page.dart';
 import '../features/incidents/incident_detail_page.dart';
@@ -62,6 +63,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/alerts', builder: (context, state) => const AlertsPage()),
       GoRoute(path: '/detect', builder: (context, state) => const FightDetectionPage()),
       GoRoute(path: '/detect/person', builder: (context, state) => const PersonDetectionPage()),
+      GoRoute(path: '/detect/violence', builder: (context, state) => const ViolencePredictorPage()),
     ],
   );
 });
