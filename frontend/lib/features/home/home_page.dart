@@ -2,11 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../auth/auth_controller.dart';
+import '../cameras/camera_models.dart';
+import '../cameras/cameras_repository.dart';
+import 'mjpeg_view.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
+
+  Future<List<CameraItem>> _loadCameras(WidgetRef ref) {
+    return ref.read(camerasRepositoryProvider).list();
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -61,109 +69,147 @@ class HomePage extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'University campus security dashboard',
+                  'Live camera monitoring',
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.black54),
                 ),
                 const SizedBox(height: 24),
+                FutureBuilder<List<CameraItem>>(
+                  future: _loadCameras(ref),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
+                      );
+                    }
+
+                    final cameras = snapshot.data ?? [];
+                    if (cameras.isEmpty) {
+                      return Card(
+                        color: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('No camera configured', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 8),
+                              const Text('Add a camera to show the live feed on the main screen.'),
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
+                                onPressed: () => context.push('/cameras'),
+                                icon: const Icon(Icons.videocam_outlined),
+                                label: const Text('Go to Camera Setup'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    final camera = cameras.first;
+                    final streamUrl = '${AppConfig.apiBase}/api/cameras/${camera.id}/live.mjpg';
+
+                    return Card(
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        camera.name,
+                                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textDark),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${camera.code} • ${camera.locationName} • ${camera.status}',
+                                        style: const TextStyle(color: Colors.black54),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: () => context.push('/cameras'),
+                                  icon: const Icon(Icons.settings_outlined),
+                                  label: const Text('Camera Setup'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: AspectRatio(
+                                aspectRatio: 16 / 9,
+                                child: Container(
+                                  color: Colors.black,
+                                  child: MjpegView(url: streamUrl),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SelectableText(
+                              streamUrl,
+                              style: const TextStyle(color: Colors.black45, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Main Actions',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AppColors.textDark),
+                ),
+                const SizedBox(height: 12),
                 LayoutBuilder(builder: (context, constraints) {
                   final wide = constraints.maxWidth > 900;
                   return GridView.count(
-                    crossAxisCount: wide ? 4 : 2,
+                    crossAxisCount: wide ? 3 : 1,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 16,
-                    childAspectRatio: wide ? 1.2 : 1.1,
+                    childAspectRatio: wide ? 1.5 : 2.2,
                     children: [
                       _DashboardCard(
-                        icon: Icons.monitor_rounded,
-                        title: 'Live Monitoring',
-                        subtitle: 'View camera status and feed previews',
-                        onTap: () => context.push('/monitoring'),
+                        icon: Icons.assignment_outlined,
+                        title: 'Logging',
+                        subtitle: 'View incidents, evidence, and event history',
+                        onTap: () => context.push('/incidents'),
                       ),
                       _DashboardCard(
-                        icon: Icons.videocam_outlined,
-                        title: 'Camera Management',
-                        subtitle: 'Add, edit, and configure cameras',
-                        onTap: () => context.push('/cameras'),
-                      ),
-                      _DashboardCard(
-                        icon: Icons.person_search_outlined,
-                        title: 'Person Detection Test',
-                        subtitle: 'Upload video/image and test YOLOv8n person model',
-                        onTap: () => context.push('/detect/person'),
-                        highlight: true,
-                      ),
-                      _DashboardCard(
-                        icon: Icons.sports_kabaddi_outlined,
-                        title: 'Fight Detection Test',
-                        subtitle: 'Upload video/image and test fight model',
-                        onTap: () => context.push('/detect'),
-                      ),
-                      _DashboardCard(
-                        icon: Icons.shield_outlined,
-                        title: 'Violence Predictor',
-                        subtitle: 'Upload media and classify violence with the trained model',
-                        onTap: () => context.push('/detect/violence'),
+                        icon: Icons.science_outlined,
+                        title: 'Model Tests',
+                        subtitle: 'Open person, fight, and violence test pages',
+                        onTap: () => context.push('/model-tests'),
                       ),
                       _DashboardCard(
                         icon: Icons.notifications_active_outlined,
                         title: 'Alerts',
-                        subtitle: 'Review security alerts and notifications',
+                        subtitle: 'Review generated alerts',
                         onTap: () => context.push('/alerts'),
-                      ),
-                      _DashboardCard(
-                        icon: Icons.assignment_outlined,
-                        title: 'Incident Logs',
-                        subtitle: 'Log incidents and review evidence',
-                        onTap: () => context.push('/incidents'),
-                      ),
-                      _DashboardCard(
-                        icon: Icons.admin_panel_settings_outlined,
-                        title: 'Admin / Config',
-                        subtitle: 'Users, roles, zones, settings, audit logs',
-                        onTap: () => context.push('/admin'),
                       ),
                     ],
                   );
                 }),
-                const SizedBox(height: 24),
-                Card(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('System status (MVP placeholders)',
-                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: const [
-                            _StatusChip(label: 'Cameras configured', value: '0'),
-                            _StatusChip(label: 'Open incidents', value: '0'),
-                            _StatusChip(label: 'Alerts today', value: '0'),
-                            _StatusChip(label: 'Model status', value: 'Not loaded'),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
         ),
       ),
-    );
-  }
-
-  void _showComingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature will be connected in the next phase.')),
     );
   }
 }
@@ -174,19 +220,17 @@ class _DashboardCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.highlight = false,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: highlight ? AppColors.primary : Colors.white,
+      color: Colors.white,
       elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
@@ -197,55 +241,22 @@ class _DashboardCard extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 40, color: highlight ? Colors.white : AppColors.primary),
+              Icon(icon, size: 40, color: AppColors.primary),
               const SizedBox(height: 14),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                  color: highlight ? Colors.white : AppColors.textDark,
-                ),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: AppColors.textDark),
               ),
               const SizedBox(height: 8),
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: highlight ? Colors.white70 : Colors.black87,
-                  height: 1.3,
-                ),
+                style: const TextStyle(color: Colors.black87, height: 1.3),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.bgSoft,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textDark)),
-          const SizedBox(height: 4),
-          Text(label, style: const TextStyle(color: Colors.black54)),
-        ],
       ),
     );
   }

@@ -10,6 +10,11 @@ from apps.audit.utils import log_action
 from .models import Camera
 from .serializers import CameraSerializer
 
+import time
+
+from django.http import StreamingHttpResponse
+from django.shortcuts import get_object_or_404
+
 
 class IsStaffMember(HasRole):
     """Any of the three SRS roles (read access for camera management)."""
@@ -148,3 +153,95 @@ class CameraViewSet(viewsets.ModelViewSet):
                 },
             }
         )
+
+
+def camera_live_mjpg(request, pk):
+    """MJPEG live stream for a camera.
+
+    If an inference worker is publishing frames, serve those (includes overlays).
+    Otherwise fall back to reading the camera stream directly.
+    """
+    camera = get_object_or_404(Camera, pk=pk)
+    source = (camera.stream_url or "").strip()
+    if not source:
+        return Response(
+            {"error": {"code": "missing_stream_url", "message": "Camera has no stream URL configured.", "details": None}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def generate():
+        from apps.detection.services.frame_store import read_frame
+
+        # Prefer worker-published frames (single RTSP connection, includes detections).
+        idle_checks = 0
+        while idle_checks < 20:
+            jpg = read_frame(camera.id)
+            if jpg:
+                break
+            idle_checks += 1
+            time.sleep(0.1)
+
+        if read_frame(camera.id):
+            last = None
+            while True:
+                jpg = read_frame(camera.id)
+                if jpg and jpg != last:
+                    last = jpg
+                    yield (
+                        b"--frame\r\n"
+                        b"Content-Type: image/jpeg\r\n"
+                        b"Content-Length: " + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n"
+                    )
+                time.sleep(0.05)
+
+        # Fallback: direct stream (no detection overlays).
+        import cv2
+
+        cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        last_open_attempt = time.time()
+
+        try:
+            while True:
+                if not cap.isOpened():
+                    now = time.time()
+                    if now - last_open_attempt >= 2:
+                        cap.release()
+                        cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
+                        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                        last_open_attempt = now
+                    time.sleep(0.5)
+                    continue
+
+                ok, frame = cap.read()
+                if not ok:
+                    cap.release()
+                    time.sleep(0.5)
+                    cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
+                    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                    last_open_attempt = time.time()
+                    continue
+
+                h, w = frame.shape[:2]
+                max_w = 960
+                if w > max_w:
+                    scale = max_w / float(w)
+                    frame = cv2.resize(frame, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+
+                ok, buf = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 70])
+                if not ok:
+                    continue
+                jpg = buf.tobytes()
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n"
+                    b"Content-Length: " + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n"
+                )
+                time.sleep(0.03)
+        finally:
+            try:
+                cap.release()
+            except Exception:
+                pass
+
+    return StreamingHttpResponse(generate(), content_type="multipart/x-mixed-replace; boundary=frame")
