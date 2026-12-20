@@ -1,5 +1,5 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
@@ -159,7 +159,7 @@ class _FightDetectionPageState extends ConsumerState<FightDetectionPage> {
                           _kv('Media type', result['media_type']?.toString() ?? '-'),
                           _kv('Frames analyzed', result['frames_analyzed']?.toString() ?? '-'),
                           _kv('Max confidence', result['max_confidence']?.toString() ?? '-'),
-                          _kv('Labels', '${(result['labels'] as List?)?.join(', ') ?? '-'}'),
+                          _kv('Labels', (result['labels'] as List?)?.join(', ') ?? '-'),
                           _kv('Total detections', '${result['total_detections'] ?? (result['detections'] as List?)?.length ?? 0}'),
                         ],
                       ),

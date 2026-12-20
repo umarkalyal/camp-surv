@@ -54,7 +54,7 @@ class IncidentsRepository {
           'type': type,
           'severity': severity,
           'description': description,
-          if (confidence != null) 'confidence': confidence,
+          'confidence': ?confidence,
           if (occurredAtIso != null && occurredAtIso.isNotEmpty) 'occurred_at': occurredAtIso,
           if (snapshot != null) 'snapshot': await _toMultipart(snapshot),
           if (clip != null) 'clip': await _toMultipart(clip),

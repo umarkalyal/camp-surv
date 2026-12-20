@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -66,7 +66,7 @@ class LandingPage extends ConsumerWidget {
                           OutlinedButton.icon(
                             onPressed: () => context.push('/detect'),
                             icon: const Icon(Icons.science_outlined),
-                            label: const Text('Test Fight Detection'),
+                            label: const Text('Test Fight / Violence Detection'),
                           ),
                         ],
                       ),
@@ -137,8 +137,8 @@ class _FeatureGrid extends StatelessWidget {
       ),
       _Feature(
         icon: Icons.sports_kabaddi_outlined,
-        title: 'Fight Detection',
-        desc: 'Run YOLO-based violence/fight detection on video or image inputs.',
+        title: 'Fight / Violence Classification',
+        desc: 'Classify uploaded images or videos with the trained violence model.',
       ),
       _Feature(
         icon: Icons.warning_amber_rounded,
