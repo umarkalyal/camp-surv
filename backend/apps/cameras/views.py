@@ -158,8 +158,9 @@ class CameraViewSet(viewsets.ModelViewSet):
 def camera_live_mjpg(request, pk):
     """MJPEG live stream for a camera.
 
-    If an inference worker is publishing frames, serve those (includes overlays).
-    Otherwise fall back to reading the camera stream directly.
+    Prefers worker-published frames (includes detection overlays). If no worker
+    frame is available, falls back to reading the camera stream directly.
+    Switches back to worker frames automatically when they appear.
     """
     camera = get_object_or_404(Camera, pk=pk)
     source = (camera.stream_url or "").strip()
@@ -171,55 +172,59 @@ def camera_live_mjpg(request, pk):
 
     def generate():
         from apps.detection.services.frame_store import read_frame
-
-        # Prefer worker-published frames (single RTSP connection, includes detections).
-        idle_checks = 0
-        while idle_checks < 20:
-            jpg = read_frame(camera.id)
-            if jpg:
-                break
-            idle_checks += 1
-            time.sleep(0.1)
-
-        if read_frame(camera.id):
-            last = None
-            while True:
-                jpg = read_frame(camera.id)
-                if jpg and jpg != last:
-                    last = jpg
-                    yield (
-                        b"--frame\r\n"
-                        b"Content-Type: image/jpeg\r\n"
-                        b"Content-Length: " + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n"
-                    )
-                time.sleep(0.05)
-
-        # Fallback: direct stream (no detection overlays).
         import cv2
 
-        cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
-        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-        last_open_attempt = time.time()
+        cap = None
+        last = None
+        last_open_attempt = 0.0
 
         try:
             while True:
-                if not cap.isOpened():
-                    now = time.time()
-                    if now - last_open_attempt >= 2:
-                        cap.release()
-                        cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
-                        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-                        last_open_attempt = now
-                    time.sleep(0.5)
+                jpg = read_frame(camera.id)
+                if jpg:
+                    # Worker frame available (includes overlays). Release fallback capture.
+                    if cap is not None:
+                        try:
+                            cap.release()
+                        except Exception:
+                            pass
+                        cap = None
+                    if jpg != last:
+                        last = jpg
+                        yield (
+                            b"--frame\r\n"
+                            b"Content-Type: image/jpeg\r\n"
+                            b"Content-Length: " + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n"
+                        )
+                    time.sleep(0.05)
                     continue
+
+                # No worker frame: fallback to direct camera stream.
+                now = time.time()
+                if cap is None or not cap.isOpened():
+                    if now - last_open_attempt < 1.0:
+                        time.sleep(0.2)
+                        continue
+                    if cap is not None:
+                        try:
+                            cap.release()
+                        except Exception:
+                            pass
+                    cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
+                    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                    last_open_attempt = now
+                    if not cap.isOpened():
+                        time.sleep(0.5)
+                        continue
 
                 ok, frame = cap.read()
                 if not ok:
-                    cap.release()
-                    time.sleep(0.5)
-                    cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
-                    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-                    last_open_attempt = time.time()
+                    try:
+                        cap.release()
+                    except Exception:
+                        pass
+                    cap = None
+                    time.sleep(0.3)
                     continue
 
                 h, w = frame.shape[:2]
@@ -239,9 +244,10 @@ def camera_live_mjpg(request, pk):
                 )
                 time.sleep(0.03)
         finally:
-            try:
-                cap.release()
-            except Exception:
-                pass
+            if cap is not None:
+                try:
+                    cap.release()
+                except Exception:
+                    pass
 
     return StreamingHttpResponse(generate(), content_type="multipart/x-mixed-replace; boundary=frame")
