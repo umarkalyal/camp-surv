@@ -3,7 +3,7 @@
 import 'dart:html' as html;
 import 'dart:ui_web' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MjpegView extends StatefulWidget {
   const MjpegView({super.key, required this.url});
