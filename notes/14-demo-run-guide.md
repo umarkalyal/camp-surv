@@ -17,10 +17,21 @@
 - PostgreSQL is running and `backend\.env` is configured.
 - Python venv + requirements are installed.
 
-Quick camera check (optional):
+### Network / Camera Check Commands (when IP changes)
+```powershell
+ipconfig
+```
+**Purpose:** shows your Windows laptop IP address (Wi-Fi IPv4). Use it to confirm your network/subnet (e.g. `192.168.1.x`) and for `API_BASE` when needed.
+
+```powershell
+nmap -sn 192.168.1.0/24
+```
+**Purpose:** scans the local network to find connected devices and their IP addresses (use this to find the camera IP after network/Wi-Fi changes).
+
 ```powershell
 ffprobe -rtsp_transport tcp -i rtsp://<CAMERA-IP>:554/
 ```
+**Purpose:** tests the camera RTSP stream and confirms it is reachable (shows codec/resolution/FPS if working).
 
 ---
 
@@ -35,7 +46,30 @@ Backend runs at: `http://localhost:8000`
 
 ---
 
-## Step 2 — Start Frontend (Terminal 2)
+## Step 2 — Start Live Detection Worker / Camera Inference (Terminal 2)
+Run this after backend is running (separate terminal). This process reads the camera feed and runs person + fight/violence detection.
+
+```powershell
+cd D:\fyp\camp-surv\backend
+.\.venv\Scripts\Activate.ps1
+python manage.py run_camera_inference --camera-id 1 --no-display
+```
+
+Replace `1` with your camera ID.
+
+Expected terminal output:
+- `Stream opened: ...`
+- model paths loaded
+- periodic detection logs (FPS / persons / violence score)
+- `Incident created...` when violence is detected (cooldown applied)
+
+Keep this terminal running during demo.
+
+---
+
+## Step 3 — Start Frontend (Terminal 3)
+Run frontend after backend and worker are running.
+
 ```powershell
 cd D:\fyp\camp-surv\frontend
 flutter pub get
@@ -90,25 +124,6 @@ SELECT id, code, name, stream_url FROM cameras_camera;
 
 ---
 
-## Step 5 — Start Live Detection Worker (Terminal 3)
-This runs person + fight detection on the camera feed.
-
-```powershell
-cd D:\fyp\camp-surv\backend
-.\.venv\Scripts\Activate.ps1
-python manage.py run_camera_inference --camera-id 1 --no-display
-```
-
-Replace `1` with your camera ID.
-
-Expected terminal output:
-- `Stream opened: ...`
-- model paths loaded
-- periodic detection logs (FPS / persons / violence score)
-- `Incident created...` when violence is detected (cooldown applied)
-
-Keep this terminal running during demo.
-
 ---
 
 ## Step 6 — Show the Client (Demo Flow)
@@ -139,9 +154,9 @@ This is useful if live camera activity is not available during demo.
 ---
 
 ## Recommended Demo Order (Simple)
-1. Start backend
-2. Start frontend
-3. Start detection worker
+1. Start backend (Python app)
+2. Start detection worker / camera inference (after backend is running)
+3. Start frontend (Flutter)
 4. Open Home (live feed + detections)
 5. Show Alerts/Incidents logging
 6. Show Model Tests page (backup demo)
@@ -159,6 +174,6 @@ This is useful if live camera activity is not available during demo.
 - **DB/API errors**: PostgreSQL not running or `.env` DB values incorrect.
 
 ## Stop After Demo
-- Stop worker: `Ctrl+C` (Terminal 3)
-- Stop frontend: `Ctrl+C` (Terminal 2)
+- Stop frontend: `Ctrl+C` (Terminal 3)
+- Stop worker: `Ctrl+C` (Terminal 2)
 - Stop backend: `Ctrl+C` (Terminal 1)
